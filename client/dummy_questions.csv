@@ -1,0 +1,3 @@
+question_text,type,option_a,option_b,option_c,option_d,correct_options,explanation,subject,topic,language,difficulty,marks,negative_marks,tags
+"What is 2 + 2?",single,"3","4","5","6",B,"2 + 2 = 4",Mathematics,Arithmetic,,easy,1,0.25,"math,basic"
+"Which are prime numbers?",multiple,"2","4","7","9","A,C","2 and 7 are prime",Mathematics,Number Theory,,medium,2,0.5,"math,prime"

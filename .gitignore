@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment variables (secrets, API keys)
+.env
+.env.local
+.env.production
+
+# Build output
+client/dist/
+
+# Discussion / planning markdown files
+issues.md
+updateCategories.js
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
