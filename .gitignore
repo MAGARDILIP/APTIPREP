@@ -1,29 +1,48 @@
-# Dependencies
+# ──────────── Dependencies ────────────
 node_modules/
 
-# Environment variables (secrets, API keys)
+# ──────────── Environment variables (secrets, API keys) ────────────
 .env
 .env.local
+.env.development
 .env.production
 .env.production.local
+.env.staging
+*.env
 
-# Build output
+# ──────────── Build output ────────────
 client/dist/
+server/dist/
 
-# Discussion / planning markdown files
+# ──────────── Discussion / planning markdown files ────────────
 *plan.md
 PENDING_*.md
 updateCategories.js
 
-# OS files
+# ──────────── OS-generated files ────────────
 .DS_Store
 Thumbs.db
 desktop.ini
+ehthumbs.db
+Icon?
 
-# Editor files
+# ──────────── Editor / IDE files ────────────
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
 
-# Logs
+# ──────────── Logs ────────────
 *.log
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ──────────── Misc ────────────
+*.tgz
+.cache/
+coverage/
