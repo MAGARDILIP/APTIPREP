@@ -92,16 +92,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Serve client build in production (optional — Vercel handles this normally)
-if (process.env.NODE_ENV === 'production') {
-  const clientDist = path.resolve(__dirname, '../client/dist');
-  app.use(express.static(clientDist));
-  // SPA fallback — serve index.html for non-API routes
-  app.get('*', (req, res, next) => {
-    if (req.originalUrl.startsWith('/api/')) return next();
-    res.sendFile(path.join(clientDist, 'index.html'));
-  });
-}
+
 
 // 404 handler (only hits for /api/* routes in production)
 app.use((req, res) => {
