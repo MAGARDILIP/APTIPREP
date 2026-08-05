@@ -5,7 +5,8 @@
 <h1 align="center">AptiPrep</h1>
 
 <p align="center">
-  <strong>A full-stack online assessment platform for creating, sharing, and practicing aptitude tests with real-time proctoring, live leaderboards, and detailed analytics.</strong>
+  <strong>A full-stack online assessment platform for creating, sharing, and practicing aptitude tests with real-time proctoring, live leaderboards, and detailed analytics.</strong><br><br>
+  🚀 <strong>Live Demo: <a href="https://aptiprep.vercel.app">https://aptiprep.vercel.app</a></strong>
 </p>
 
 <p align="center">
@@ -14,7 +15,7 @@
   <img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb" alt="MongoDB" />
   <img src="https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat-square&logo=redis" alt="Redis" />
   <img src="https://img.shields.io/badge/Socket.io-4-010101?style=flat-square&logo=socket.io" alt="Socket.io" />
-  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
+
 </p>
 
 ---
@@ -31,7 +32,7 @@
 - [API Endpoints](#-api-endpoints)
 - [Deployment](#-deployment)
 - [Contributing](#-contributing)
-- [License](#-license)
+
 
 ---
 
@@ -370,9 +371,7 @@ Contributions are welcome! Please follow these steps:
 
 ---
 
-## 📄 License
 
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
 
 ---
 
