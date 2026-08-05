@@ -5,12 +5,14 @@ node_modules/
 .env
 .env.local
 .env.production
+.env.production.local
 
 # Build output
 client/dist/
 
 # Discussion / planning markdown files
-issues.md
+*plan.md
+PENDING_*.md
 updateCategories.js
 
 # OS files

@@ -33,6 +33,9 @@ import adminRoutes from './routes/admin.js';
 const app = express();
 const server = createServer(app);
 
+// Trust Render's reverse proxy (needed for rate limiter IP detection & secure cookies)
+app.set('trust proxy', 1);
+
 // ──────────── Middleware ────────────
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -50,7 +53,8 @@ app.use(cors({
     if (!origin || allowed.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error(`CORS blocked: ${origin}`));
+      console.warn(`CORS blocked: ${origin}`);
+      callback(null, false);
     }
   },
   credentials: true,
@@ -88,7 +92,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 404 handler
+// Serve client build in production (optional — Vercel handles this normally)
+if (process.env.NODE_ENV === 'production') {
+  const clientDist = path.resolve(__dirname, '../client/dist');
+  app.use(express.static(clientDist));
+  // SPA fallback — serve index.html for non-API routes
+  app.get('*', (req, res, next) => {
+    if (req.originalUrl.startsWith('/api/')) return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
+
+// 404 handler (only hits for /api/* routes in production)
 app.use((req, res) => {
   res.status(404).json({ message: `Route ${req.originalUrl} not found` });
 });

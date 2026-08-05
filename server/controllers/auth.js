@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { body, validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { redis, isRedisAvailable } from '../config/redis.js';
+import { sendPasswordResetEmail } from '../services/emailService.js';
 
 // Generate tokens
 const generateAccessToken = (user) => {
@@ -267,25 +268,35 @@ export const logout = async (req, res) => {
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
     const user = await User.findOne({ email });
 
-    // Always return success (prevent email enumeration)
+    // Tell the user if the email is not registered
     if (!user) {
-      return res.json({ message: 'If an account exists, a reset OTP has been sent' });
+      return res.status(404).json({ message: 'No account found with this email address' });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({ message: 'This account has been deactivated. Contact admin.' });
     }
 
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store OTP in Redis (10 min TTL) or memory
+    // Store OTP in Redis (10 min TTL)
     if (isRedisAvailable()) {
       await redis.set(`otp:${email}`, otp, 'EX', 600);
     }
 
-    // TODO: Send email via Brevo when configured
+    // Send OTP via email (falls back to console if SMTP not configured)
+    await sendPasswordResetEmail(user.email, user.name, otp);
     console.log(`🔑 Password reset OTP for ${email}: ${otp}`);
 
-    res.json({ message: 'If an account exists, a reset OTP has been sent' });
+    res.json({ message: 'A 6-digit OTP has been sent to your email' });
   } catch (error) {
     console.error('Forgot password error:', error);
     res.status(500).json({ message: 'Server error' });

@@ -28,6 +28,7 @@ const PracticePage = lazy(() => import('./pages/PracticePage'));
 const WaitingRoom = lazy(() => import('./pages/WaitingRoom'));
 const ResultPage = lazy(() => import('./pages/ResultPage'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const JoinTest = lazy(() => import('./pages/JoinTest'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
@@ -90,6 +91,7 @@ function AppContent() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Protected Routes */}
             <Route path="/dashboard" element={

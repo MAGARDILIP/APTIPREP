@@ -8,7 +8,11 @@ import {
   Upload,
   Mail,
   BellRing,
-  Lock
+  Lock,
+  Shield,
+  Eye,
+  EyeOff,
+  Check
 } from 'lucide-react';
 import api from '../utils/api';
 import { setUser } from '../store/authSlice';
@@ -27,6 +31,17 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [activeSection, setActiveSection] = useState('profile');
+
+  // Change password state
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [changingPw, setChangingPw] = useState(false);
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -80,9 +95,42 @@ export default function ProfilePage() {
     }
   };
 
+  // Password strength checks
+  const pwChecks = {
+    length: pwForm.newPassword.length >= 8,
+    uppercase: /[A-Z]/.test(pwForm.newPassword),
+    lowercase: /[a-z]/.test(pwForm.newPassword),
+    number: /\d/.test(pwForm.newPassword),
+    match: pwForm.newPassword && pwForm.newPassword === pwForm.confirmPassword,
+  };
+  const allPwValid = Object.values(pwChecks).every(Boolean);
+
+  const handleChangePassword = async () => {
+    if (!pwForm.currentPassword) return toast.error('Enter your current password');
+    if (!allPwValid) return toast.error('Please fix password requirements');
+
+    setChangingPw(true);
+    try {
+      const { data } = await api.put('/users/me/change-password', {
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+      });
+      toast.success(data.message || 'Password changed successfully');
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Password change failed');
+    } finally {
+      setChangingPw(false);
+    }
+  };
+
   const sections = [
     { key: 'profile', label: 'Profile', icon: <User className="w-5 h-5" /> },
     { key: 'notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
+    { key: 'security', label: 'Security', icon: <Shield className="w-5 h-5" /> },
   ];
 
   return (
@@ -259,6 +307,122 @@ export default function ProfilePage() {
                   <p className="text-xs text-[rgb(var(--text-tertiary))] text-center">
                     These notifications cannot be disabled to ensure you never miss important test events.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {/* ── SECURITY / CHANGE PASSWORD ── */}
+            {activeSection === 'security' && (
+              <div className="card p-6 border shadow-sm">
+                <h2 className="text-xl font-bold text-[rgb(var(--text-primary))] mb-2">Change Password</h2>
+                <p className="text-sm font-medium text-[rgb(var(--text-secondary))] mb-8 border-b pb-4" style={{ borderColor: 'rgb(var(--border-primary))' }}>Update your password to keep your account secure.</p>
+
+                <div className="space-y-5">
+                  {/* Current Password */}
+                  <div>
+                    <label className="label">Current Password</label>
+                    <div className="relative">
+                      <input
+                        type={showCurrent ? 'text' : 'password'}
+                        className="input-field pr-11"
+                        placeholder="Enter current password"
+                        value={pwForm.currentPassword}
+                        onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrent(!showCurrent)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgb(var(--text-tertiary))] hover:text-[rgb(var(--text-secondary))] transition-colors"
+                      >
+                        {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* New Password */}
+                  <div>
+                    <label className="label">New Password</label>
+                    <div className="relative">
+                      <input
+                        type={showNew ? 'text' : 'password'}
+                        className="input-field pr-11"
+                        placeholder="Enter new password"
+                        value={pwForm.newPassword}
+                        onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNew(!showNew)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgb(var(--text-tertiary))] hover:text-[rgb(var(--text-secondary))] transition-colors"
+                      >
+                        {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Confirm Password */}
+                  <div>
+                    <label className="label">Confirm New Password</label>
+                    <div className="relative">
+                      <input
+                        type={showConfirm ? 'text' : 'password'}
+                        className="input-field pr-11"
+                        placeholder="Confirm new password"
+                        value={pwForm.confirmPassword}
+                        onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirm(!showConfirm)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgb(var(--text-tertiary))] hover:text-[rgb(var(--text-secondary))] transition-colors"
+                      >
+                        {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Password Strength Checklist */}
+                  {pwForm.newPassword && (
+                    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="p-4 rounded-xl border border-[rgb(var(--border-primary))] bg-[rgb(var(--bg-secondary))]/50">
+                      <p className="text-xs font-bold text-[rgb(var(--text-secondary))] mb-3 uppercase tracking-wider">Password Requirements</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {[
+                          { key: 'length', label: 'At least 8 characters' },
+                          { key: 'uppercase', label: 'One uppercase letter' },
+                          { key: 'lowercase', label: 'One lowercase letter' },
+                          { key: 'number', label: 'One number' },
+                          { key: 'match', label: 'Passwords match' },
+                        ].map((rule) => (
+                          <div key={rule.key} className="flex items-center gap-2">
+                            <div className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${
+                              pwChecks[rule.key]
+                                ? 'bg-emerald-500 text-white'
+                                : 'bg-[rgb(var(--bg-tertiary))] text-[rgb(var(--text-tertiary))]'
+                            }`}>
+                              <Check className="w-2.5 h-2.5" />
+                            </div>
+                            <span className={`text-xs font-medium transition-colors ${
+                              pwChecks[rule.key]
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-[rgb(var(--text-tertiary))]'
+                            }`}>
+                              {rule.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </div>
+
+                <div className="mt-8 pt-6 border-t" style={{ borderColor: 'rgb(var(--border-primary))' }}>
+                  <button
+                    onClick={handleChangePassword}
+                    disabled={changingPw || !allPwValid || !pwForm.currentPassword}
+                    className="btn-primary py-2.5 px-8 text-sm shadow-glow disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {changingPw ? 'Changing...' : 'Change Password'}
+                  </button>
                 </div>
               </div>
             )}

@@ -6,6 +6,9 @@ let redisAvailable = false;
 const createRedisClient = () => {
   const url = process.env.REDIS_URL || 'redis://localhost:6379';
 
+  // Upstash uses TLS (rediss://) — ioredis needs explicit tls option
+  const useTls = url.startsWith('rediss://');
+
   const client = new Redis(url, {
     maxRetriesPerRequest: 3,
     retryStrategy(times) {
@@ -16,6 +19,7 @@ const createRedisClient = () => {
       return Math.min(times * 200, 2000);
     },
     lazyConnect: true,
+    ...(useTls && { tls: { rejectUnauthorized: false } }),
   });
 
   client.on('connect', () => {
