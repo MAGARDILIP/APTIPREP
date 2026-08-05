@@ -8,6 +8,8 @@ node_modules/
 .env.production
 .env.production.local
 .env.staging
+PRODUCTION_BACKUP.md
+INTERVIEW_PREP.md
 *.env
 
 # ──────────── Build output ────────────
