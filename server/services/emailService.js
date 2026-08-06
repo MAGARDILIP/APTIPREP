@@ -196,9 +196,33 @@ export const sendPasswordResetEmail = async (to, userName, otp) => {
   return sendEmail(to, 'Password Reset OTP', html);
 };
 
+/**
+ * Send email verification OTP during registration
+ */
+export const sendEmailVerificationOtp = async (to, userName, otp) => {
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: linear-gradient(135deg, #7c3aed, #4f46e5); border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
+        <h1 style="color: white; font-size: 24px; margin: 0;">Verify Your Email ✉️</h1>
+        <p style="color: rgba(255,255,255,0.85); font-size: 13px; margin: 8px 0 0;">AptiPrep — Online Assessment Platform</p>
+      </div>
+      <div style="background: #f8fafc; border-radius: 12px; padding: 24px; border: 1px solid #e2e8f0;">
+        <p style="color: #334155; margin-top: 0;">Hi ${userName || 'there'},</p>
+        <p style="color: #475569;">Welcome to AptiPrep! Use the OTP below to verify your email address. It expires in 10 minutes.</p>
+        <div style="background: white; border: 2px solid #e2e8f0; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0;">
+          <p style="color: #1e293b; font-size: 32px; font-weight: bold; letter-spacing: 8px; margin: 0; font-family: monospace;">${otp}</p>
+        </div>
+        <p style="color: #94a3b8; font-size: 12px;">If you didn't create an account on AptiPrep, you can safely ignore this email.</p>
+      </div>
+    </div>
+  `;
+  return sendEmail(to, 'Verify Your Email — AptiPrep', html);
+};
+
 export default {
   sendEmail,
   sendNotificationEmail,
   sendInviteEmail,
   sendPasswordResetEmail,
+  sendEmailVerificationOtp,
 };

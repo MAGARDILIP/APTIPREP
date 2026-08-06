@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { body, validationResult } from 'express-validator';
 import User from '../models/User.js';
 import { redis, isRedisAvailable } from '../config/redis.js';
-import { sendPasswordResetEmail } from '../services/emailService.js';
+import { sendPasswordResetEmail, sendEmailVerificationOtp } from '../services/emailService.js';
 
 // Generate tokens
 const generateAccessToken = (user) => {
@@ -36,7 +36,7 @@ export const loginValidation = [
   body('password').notEmpty().withMessage('Password is required'),
 ];
 
-// Register
+// Register — creates user + sends OTP (does NOT issue tokens)
 export const register = async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -49,6 +49,16 @@ export const register = async (req, res) => {
     // Check existing user
     const existingUser = await User.findOne({ email });
     if (existingUser) {
+      // If they registered but never verified, let them resend OTP
+      if (!existingUser.isEmailVerified) {
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        if (isRedisAvailable()) {
+          await redis.set(`emailotp:${email}`, otp, 'EX', 600);
+        }
+        await sendEmailVerificationOtp(email, existingUser.name, otp);
+        console.log(`📧 Email verification OTP for ${email}: ${otp}`);
+        return res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
+      }
       return res.status(409).json({ message: 'Email already registered' });
     }
 
@@ -56,13 +66,56 @@ export const register = async (req, res) => {
     const salt = await bcrypt.genSalt(12);
     const passwordHash = await bcrypt.hash(password, salt);
 
-    // Create user
+    // Create user (isEmailVerified defaults to false)
     const user = await User.create({
       name,
       email,
       passwordHash,
       college: college || '',
     });
+
+    // Generate 6-digit OTP and store in Redis (10 min TTL)
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (isRedisAvailable()) {
+      await redis.set(`emailotp:${email}`, otp, 'EX', 600);
+    }
+
+    // Send OTP via email
+    await sendEmailVerificationOtp(email, name, otp);
+    console.log(`📧 Email verification OTP for ${email}: ${otp}`);
+
+    res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
+  } catch (error) {
+    console.error('Register error:', error);
+    res.status(500).json({ message: 'Server error during registration' });
+  }
+};
+
+// Verify email OTP — completes registration by issuing tokens
+export const verifyEmail = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({ message: 'Email and OTP are required' });
+    }
+
+    // Verify OTP from Redis
+    if (isRedisAvailable()) {
+      const storedOtp = await redis.get(`emailotp:${email}`);
+      if (!storedOtp || storedOtp !== otp) {
+        return res.status(400).json({ message: 'Invalid or expired OTP' });
+      }
+      await redis.del(`emailotp:${email}`);
+    }
+
+    // Find user and mark as verified
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(400).json({ message: 'Invalid request' });
+    }
+
+    user.isEmailVerified = true;
 
     // Generate tokens
     const accessToken = generateAccessToken(user);
@@ -86,13 +139,47 @@ export const register = async (req, res) => {
     });
 
     res.status(201).json({
-      message: 'Registration successful',
+      message: 'Email verified successfully',
       accessToken,
       user: user.toJSON(),
     });
   } catch (error) {
-    console.error('Register error:', error);
-    res.status(500).json({ message: 'Server error during registration' });
+    console.error('Verify email error:', error);
+    res.status(500).json({ message: 'Server error during verification' });
+  }
+};
+
+// Resend email verification OTP
+export const resendEmailOtp = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(404).json({ message: 'No account found with this email' });
+    }
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ message: 'Email is already verified' });
+    }
+
+    // Generate new OTP
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    if (isRedisAvailable()) {
+      await redis.set(`emailotp:${email}`, otp, 'EX', 600);
+    }
+
+    await sendEmailVerificationOtp(email, user.name, otp);
+    console.log(`📧 Email verification OTP resent for ${email}: ${otp}`);
+
+    res.json({ message: 'OTP resent to your email' });
+  } catch (error) {
+    console.error('Resend email OTP error:', error);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -114,6 +201,21 @@ export const login = async (req, res) => {
 
     if (!user.isActive) {
       return res.status(403).json({ message: 'Account is deactivated. Contact admin.' });
+    }
+
+    // Block login for unverified emails — send a fresh OTP so they can verify
+    if (!user.isEmailVerified) {
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      if (isRedisAvailable()) {
+        await redis.set(`emailotp:${email}`, otp, 'EX', 600);
+      }
+      await sendEmailVerificationOtp(email, user.name, otp);
+      console.log(`📧 Email verification OTP (login attempt) for ${email}: ${otp}`);
+      return res.status(403).json({
+        message: 'Please verify your email first. A new OTP has been sent.',
+        needsVerification: true,
+        email,
+      });
     }
 
     // Verify password

@@ -15,15 +15,30 @@ export const loginUser = createAsyncThunk(
   }
 );
 
+// Register — now only sends OTP, does NOT issue tokens
 export const registerUser = createAsyncThunk(
   'auth/register',
   async (userData, { rejectWithValue }) => {
     try {
       const { data } = await api.post('/auth/register', userData);
-      localStorage.setItem('accessToken', data.accessToken);
+      // data = { message, email } — no tokens
       return data;
     } catch (error) {
       return rejectWithValue(error.response?.data || { message: 'Registration failed' });
+    }
+  }
+);
+
+// Verify email OTP — completes registration and issues tokens
+export const verifyEmailOtp = createAsyncThunk(
+  'auth/verifyEmail',
+  async ({ email, otp }, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post('/auth/verify-email', { email, otp });
+      localStorage.setItem('accessToken', data.accessToken);
+      return data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data || { message: 'Verification failed' });
     }
   }
 );
@@ -76,6 +91,9 @@ const authSlice = createSlice({
     isAuthenticated: false,
     isLoading: !!localStorage.getItem('accessToken'), // only loading if we need to verify a stored token
     error: null,
+    // Email verification state
+    pendingVerification: false,
+    pendingEmail: null,
   },
   reducers: {
     clearError: (state) => {
@@ -91,10 +109,16 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.isLoading = false;
       state.error = null;
+      state.pendingVerification = false;
+      state.pendingEmail = null;
       localStorage.removeItem('accessToken');
     },
     setUser: (state, action) => {
       state.user = action.payload;
+    },
+    clearPendingVerification: (state) => {
+      state.pendingVerification = false;
+      state.pendingEmail = null;
     },
   },
   extraReducers: (builder) => {
@@ -109,27 +133,54 @@ const authSlice = createSlice({
       state.user = action.payload.user;
       state.accessToken = action.payload.accessToken;
       state.error = null;
+      state.pendingVerification = false;
+      state.pendingEmail = null;
     });
     builder.addCase(loginUser.rejected, (state, action) => {
       state.isLoading = false;
-      state.error = action.payload?.message || 'Login failed';
+      // Detect needsVerification from server
+      if (action.payload?.needsVerification) {
+        state.pendingVerification = true;
+        state.pendingEmail = action.payload.email;
+        state.error = null;
+      } else {
+        state.error = action.payload?.message || 'Login failed';
+      }
     });
 
-    // Register
+    // Register — now just triggers OTP, no tokens
     builder.addCase(registerUser.pending, (state) => {
       state.isLoading = true;
       state.error = null;
     });
     builder.addCase(registerUser.fulfilled, (state, action) => {
       state.isLoading = false;
-      state.isAuthenticated = true;
-      state.user = action.payload.user;
-      state.accessToken = action.payload.accessToken;
+      state.pendingVerification = true;
+      state.pendingEmail = action.payload.email;
       state.error = null;
     });
     builder.addCase(registerUser.rejected, (state, action) => {
       state.isLoading = false;
       state.error = action.payload?.message || action.payload?.errors?.[0]?.msg || 'Registration failed';
+    });
+
+    // Verify email OTP — completes login
+    builder.addCase(verifyEmailOtp.pending, (state) => {
+      state.isLoading = true;
+      state.error = null;
+    });
+    builder.addCase(verifyEmailOtp.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isAuthenticated = true;
+      state.user = action.payload.user;
+      state.accessToken = action.payload.accessToken;
+      state.pendingVerification = false;
+      state.pendingEmail = null;
+      state.error = null;
+    });
+    builder.addCase(verifyEmailOtp.rejected, (state, action) => {
+      state.isLoading = false;
+      state.error = action.payload?.message || 'Verification failed';
     });
 
     // Refresh
@@ -152,6 +203,8 @@ const authSlice = createSlice({
       state.accessToken = null;
       state.isAuthenticated = false;
       state.isLoading = false;
+      state.pendingVerification = false;
+      state.pendingEmail = null;
     });
 
     // Fetch current user
@@ -171,5 +224,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearError, setAccessToken, resetAuth, setUser } = authSlice.actions;
+export const { clearError, setAccessToken, resetAuth, setUser, clearPendingVerification } = authSlice.actions;
 export default authSlice.reducer;

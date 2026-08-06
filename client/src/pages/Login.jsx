@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { motion } from 'framer-motion';
@@ -7,7 +7,7 @@ import { loginUser, clearError } from '../store/authSlice';
 export default function Login() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { isLoading, error } = useSelector(state => state.auth);
+  const { isLoading, error, pendingVerification } = useSelector(state => state.auth);
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
@@ -16,6 +16,13 @@ export default function Login() {
     setForm({ ...form, [e.target.name]: e.target.value });
     if (error) dispatch(clearError());
   };
+
+  // If login was rejected with needsVerification, redirect to register (OTP step)
+  useEffect(() => {
+    if (pendingVerification) {
+      navigate('/register');
+    }
+  }, [pendingVerification, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

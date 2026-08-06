@@ -47,7 +47,8 @@ api.interceptors.response.use(
     // If 401 and not already retried
     if (error.response?.status === 401 && !originalRequest._retry) {
       // Don't intercept auth endpoints to prevent burying their specific error messages
-      if (originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/auth/register')) {
+      if (originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/auth/register')
+        || originalRequest.url?.includes('/auth/verify-email') || originalRequest.url?.includes('/auth/resend-email-otp')) {
         return Promise.reject(error);
       }
 
