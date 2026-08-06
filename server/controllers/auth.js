@@ -55,7 +55,7 @@ export const register = async (req, res) => {
         if (isRedisAvailable()) {
           await redis.set(`emailotp:${email}`, otp, 'EX', 600);
         }
-        await sendEmailVerificationOtp(email, existingUser.name, otp);
+        sendEmailVerificationOtp(email, existingUser.name, otp).catch(err => console.error('Failed to send OTP async:', err));
         console.log(`📧 Email verification OTP for ${email}: ${otp}`);
         return res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
       }
@@ -80,8 +80,8 @@ export const register = async (req, res) => {
       await redis.set(`emailotp:${email}`, otp, 'EX', 600);
     }
 
-    // Send OTP via email
-    await sendEmailVerificationOtp(email, name, otp);
+    // Send OTP via email asynchronously so we don't block the response
+    sendEmailVerificationOtp(email, name, otp).catch(err => console.error('Failed to send OTP async:', err));
     console.log(`📧 Email verification OTP for ${email}: ${otp}`);
 
     res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
@@ -173,7 +173,7 @@ export const resendEmailOtp = async (req, res) => {
       await redis.set(`emailotp:${email}`, otp, 'EX', 600);
     }
 
-    await sendEmailVerificationOtp(email, user.name, otp);
+    sendEmailVerificationOtp(email, user.name, otp).catch(err => console.error('Failed to send OTP async:', err));
     console.log(`📧 Email verification OTP resent for ${email}: ${otp}`);
 
     res.json({ message: 'OTP resent to your email' });
@@ -209,7 +209,7 @@ export const login = async (req, res) => {
       if (isRedisAvailable()) {
         await redis.set(`emailotp:${email}`, otp, 'EX', 600);
       }
-      await sendEmailVerificationOtp(email, user.name, otp);
+      sendEmailVerificationOtp(email, user.name, otp).catch(err => console.error('Failed to send OTP async:', err));
       console.log(`📧 Email verification OTP (login attempt) for ${email}: ${otp}`);
       return res.status(403).json({
         message: 'Please verify your email first. A new OTP has been sent.',

@@ -328,7 +328,16 @@ export default function AdminDashboard() {
                           <div className="w-9 h-9 rounded-full gradient-accent flex items-center justify-center text-white text-xs font-bold shadow-sm">
                             {getInitials(u.name)}
                           </div>
-                          <span className="font-medium text-[rgb(var(--text-primary))]">{u.name}</span>
+                          <div className="flex flex-col">
+                            <span className="font-medium text-[rgb(var(--text-primary))] flex items-center gap-2">
+                              {u.name}
+                              {!u.isEmailVerified && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-sm font-semibold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 uppercase tracking-wider">
+                                  Unverified
+                                </span>
+                              )}
+                            </span>
+                          </div>
                         </div>
                       </td>
                       <td className="p-3 text-[rgb(var(--text-secondary))] hidden md:table-cell">{u.email}</td>
