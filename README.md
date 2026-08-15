@@ -10,11 +10,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" alt="React 19" />
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" alt="React" />
   <img src="https://img.shields.io/badge/Node.js-Express-339933?style=flat-square&logo=node.js" alt="Node.js" />
   <img src="https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb" alt="MongoDB" />
-  <img src="https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat-square&logo=redis" alt="Redis" />
-  <img src="https://img.shields.io/badge/Socket.io-4-010101?style=flat-square&logo=socket.io" alt="Socket.io" />
+
 
 </p>
 
@@ -38,7 +37,7 @@
 
 ## 🎯 Overview
 
-**AptiPrep** is a production-ready, full-stack online examination platform built for educational institutions, coaching centers, and self-learners. It supports real-time exam proctoring, instant scoring, live leaderboards, and comprehensive result analytics — all powered by WebSocket communication and a robust REST API.
+**AptiPrep** is a production-ready, full-stack online examination platform built for educational institutions, coaching centers, and self-learners. It supports real-time exam proctoring, instant scoring, live leaderboards, and comprehensive result analytics
 
 ### Who is this for?
 
@@ -71,7 +70,7 @@
 - **Detailed scorecards** — section-wise breakdown, accuracy metrics, time analysis
 - **Performance charts** — built with Recharts (bar charts, pie charts, radar charts)
 - **Comparative analytics** — percentile rank, average scores, difficulty distribution
-- **Activity streaks** — daily login streak tracking with longest streak record
+
 
 ### 👤 User Management
 - **JWT authentication** — access token (15min) + refresh token (7-day, httpOnly cookie)
