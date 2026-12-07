@@ -45,10 +45,10 @@ export const sendEmail = async (to, subject, html) => {
       subject,
       html,
     });
-    console.log(`📧 Email sent: ${subject} → ${to}`);
+    console.log(`📧 Email sent: ${subject} → ${to} (messageId: ${result.messageId})`);
     return result;
   } catch (error) {
-    console.error(`📧 Email failed: ${subject} → ${to}:`, error.message);
+    console.error(`📧 Email failed: ${subject} → ${to}:`, error.message, error.response || '');
     return null;
   }
 };

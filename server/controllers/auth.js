@@ -5,6 +5,45 @@ import User from '../models/User.js';
 import { redis, isRedisAvailable } from '../config/redis.js';
 import { sendPasswordResetEmail, sendEmailVerificationOtp } from '../services/emailService.js';
 
+// In-memory OTP fallback when Redis is unavailable (never skip OTP verification)
+const otpMemoryStore = new Map();
+
+const setOtp = async (key, otp, ttlSeconds = 600) => {
+  if (isRedisAvailable()) {
+    await redis.set(key, otp, 'EX', ttlSeconds);
+    return;
+  }
+  otpMemoryStore.set(key, {
+    otp,
+    expiresAt: Date.now() + ttlSeconds * 1000,
+  });
+};
+
+const verifyAndConsumeOtp = async (key, otp) => {
+  const normalizedOtp = String(otp || '').trim();
+  if (!normalizedOtp) return false;
+
+  if (isRedisAvailable()) {
+    const storedOtp = await redis.get(key);
+    if (!storedOtp || storedOtp !== normalizedOtp) {
+      return false;
+    }
+    await redis.del(key);
+    return true;
+  }
+
+  const record = otpMemoryStore.get(key);
+  if (!record || Date.now() > record.expiresAt) {
+    otpMemoryStore.delete(key);
+    return false;
+  }
+  if (record.otp !== normalizedOtp) {
+    return false;
+  }
+  otpMemoryStore.delete(key);
+  return true;
+};
+
 // Generate tokens
 const generateAccessToken = (user) => {
   return jwt.sign(
@@ -52,12 +91,16 @@ export const register = async (req, res) => {
       // If they registered but never verified, let them resend OTP
       if (!existingUser.isEmailVerified) {
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        if (isRedisAvailable()) {
-          await redis.set(`emailotp:${email}`, otp, 'EX', 600);
-        }
-        sendEmailVerificationOtp(email, existingUser.name, otp).catch(err => console.error('Failed to send OTP async:', err));
+        await setOtp(`emailotp:${email}`, otp, 600);
+        const emailResult = await sendEmailVerificationOtp(email, existingUser.name, otp);
         console.log(`📧 Email verification OTP for ${email}: ${otp}`);
-        return res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
+        return res.json({
+          message: emailResult
+            ? 'OTP sent to your email. Please verify to continue.'
+            : 'Failed to deliver OTP email. Please check SMTP configuration or try resending.',
+          email,
+          emailSent: Boolean(emailResult),
+        });
       }
       return res.status(409).json({ message: 'Email already registered' });
     }
@@ -74,17 +117,21 @@ export const register = async (req, res) => {
       college: college || '',
     });
 
-    // Generate 6-digit OTP and store in Redis (10 min TTL)
+    // Generate 6-digit OTP and store in Redis or in-memory fallback (10 min TTL)
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    if (isRedisAvailable()) {
-      await redis.set(`emailotp:${email}`, otp, 'EX', 600);
-    }
+    await setOtp(`emailotp:${email}`, otp, 600);
 
-    // Send OTP via email asynchronously so we don't block the response
-    sendEmailVerificationOtp(email, name, otp).catch(err => console.error('Failed to send OTP async:', err));
+    // Send OTP via email and report accurate delivery status
+    const emailResult = await sendEmailVerificationOtp(email, name, otp);
     console.log(`📧 Email verification OTP for ${email}: ${otp}`);
 
-    res.json({ message: 'OTP sent to your email. Please verify to continue.', email });
+    res.json({
+      message: emailResult
+        ? 'OTP sent to your email. Please verify to continue.'
+        : 'Account created, but OTP email failed to send. Check SMTP configuration.',
+      email,
+      emailSent: Boolean(emailResult),
+    });
   } catch (error) {
     console.error('Register error:', error);
     res.status(500).json({ message: 'Server error during registration' });
@@ -100,17 +147,16 @@ export const verifyEmail = async (req, res) => {
       return res.status(400).json({ message: 'Email and OTP are required' });
     }
 
-    // Verify OTP from Redis
-    if (isRedisAvailable()) {
-      const storedOtp = await redis.get(`emailotp:${email}`);
-      if (!storedOtp || storedOtp !== otp) {
-        return res.status(400).json({ message: 'Invalid or expired OTP' });
-      }
-      await redis.del(`emailotp:${email}`);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Always verify OTP (Redis or in-memory fallback)
+    const isOtpValid = await verifyAndConsumeOtp(`emailotp:${normalizedEmail}`, otp);
+    if (!isOtpValid) {
+      return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 
     // Find user and mark as verified
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(400).json({ message: 'Invalid request' });
     }
@@ -158,7 +204,8 @@ export const resendEmailOtp = async (req, res) => {
       return res.status(400).json({ message: 'Email is required' });
     }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(404).json({ message: 'No account found with this email' });
     }
@@ -169,12 +216,14 @@ export const resendEmailOtp = async (req, res) => {
 
     // Generate new OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    if (isRedisAvailable()) {
-      await redis.set(`emailotp:${email}`, otp, 'EX', 600);
-    }
+    await setOtp(`emailotp:${normalizedEmail}`, otp, 600);
 
-    sendEmailVerificationOtp(email, user.name, otp).catch(err => console.error('Failed to send OTP async:', err));
-    console.log(`📧 Email verification OTP resent for ${email}: ${otp}`);
+    const emailResult = await sendEmailVerificationOtp(normalizedEmail, user.name, otp);
+    console.log(`📧 Email verification OTP resent for ${normalizedEmail}: ${otp}`);
+
+    if (!emailResult) {
+      return res.status(502).json({ message: 'Failed to send OTP email. Check SMTP configuration.' });
+    }
 
     res.json({ message: 'OTP resent to your email' });
   } catch (error) {
@@ -206,10 +255,8 @@ export const login = async (req, res) => {
     // Block login for unverified emails — send a fresh OTP so they can verify
     if (!user.isEmailVerified) {
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
-      if (isRedisAvailable()) {
-        await redis.set(`emailotp:${email}`, otp, 'EX', 600);
-      }
-      sendEmailVerificationOtp(email, user.name, otp).catch(err => console.error('Failed to send OTP async:', err));
+      await setOtp(`emailotp:${email}`, otp, 600);
+      await sendEmailVerificationOtp(email, user.name, otp);
       console.log(`📧 Email verification OTP (login attempt) for ${email}: ${otp}`);
       return res.status(403).json({
         message: 'Please verify your email first. A new OTP has been sent.',
@@ -375,7 +422,8 @@ export const forgotPassword = async (req, res) => {
       return res.status(400).json({ message: 'Email is required' });
     }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
 
     // Tell the user if the email is not registered
     if (!user) {
@@ -389,14 +437,16 @@ export const forgotPassword = async (req, res) => {
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store OTP in Redis (10 min TTL)
-    if (isRedisAvailable()) {
-      await redis.set(`otp:${email}`, otp, 'EX', 600);
-    }
+    // Store OTP in Redis or in-memory fallback (10 min TTL)
+    await setOtp(`otp:${normalizedEmail}`, otp, 600);
 
-    // Send OTP via email (falls back to console if SMTP not configured)
-    await sendPasswordResetEmail(user.email, user.name, otp);
-    console.log(`🔑 Password reset OTP for ${email}: ${otp}`);
+    // Send OTP via email
+    const emailResult = await sendPasswordResetEmail(user.email, user.name, otp);
+    console.log(`🔑 Password reset OTP for ${normalizedEmail}: ${otp}`);
+
+    if (!emailResult) {
+      return res.status(502).json({ message: 'Failed to send reset OTP email. Check SMTP configuration.' });
+    }
 
     res.json({ message: 'A 6-digit OTP has been sent to your email' });
   } catch (error) {
@@ -414,17 +464,16 @@ export const resetPassword = async (req, res) => {
       return res.status(400).json({ message: 'Email, OTP, and new password are required' });
     }
 
-    // Verify OTP
-    if (isRedisAvailable()) {
-      const storedOtp = await redis.get(`otp:${email}`);
-      if (!storedOtp || storedOtp !== otp) {
-        return res.status(400).json({ message: 'Invalid or expired OTP' });
-      }
-      await redis.del(`otp:${email}`);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Always verify OTP (Redis or in-memory fallback)
+    const isOtpValid = await verifyAndConsumeOtp(`otp:${normalizedEmail}`, otp);
+    if (!isOtpValid) {
+      return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 
     // Update password
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(400).json({ message: 'Invalid request' });
     }

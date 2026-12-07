@@ -57,7 +57,11 @@ export default function Register() {
 
     if (registerUser.fulfilled.match(result)) {
       setStep('otp');
-      toast.success('OTP sent to your email!');
+      if (result.payload?.emailSent === false) {
+        toast.error(result.payload.message || 'Failed to send OTP email.');
+      } else {
+        toast.success(result.payload?.message || 'OTP sent to your email!');
+      }
     }
   };
 
